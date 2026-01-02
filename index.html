@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Omset Toko</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        
+        /* Kartu Ringkasan */
+        .summary-box { display: flex; gap: 20px; margin-bottom: 20px; }
+        .card-stat { 
+            flex: 1; background: white; padding: 20px; border-radius: 10px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center;
+        }
+        .card-stat h3 { margin: 0; color: #666; font-size: 14px; }
+        .card-stat p { margin: 10px 0 0; font-size: 24px; font-weight: bold; color: #2c3e50; }
+
+        /* Area Grafik */
+        .chart-container { 
+            background: white; padding: 20px; border-radius: 10px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px;
+        }
+
+        /* Tabel Bawah */
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #007bff; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>📊 Monitor Omset Tahunan</h2>
+
+        <div class="summary-box">
+            <div class="card-stat">
+                <h3>Total Akun Terpantau</h3>
+                <p id="total-akun">0</p>
+            </div>
+            <div class="card-stat">
+                <h3>Omset Tertinggi (Harian)</h3>
+                <p id="max-omset">Rp 0</p>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="myChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <h3>Data 5 Hari Terakhir</h3>
+            <table id="tabel-data">
+                <thead>
+                    </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'MASUKKAN_URL_APPS_SCRIPT_DISINI'; 
+
+        async function initDashboard() {
+            try {
+                const req = await fetch(API_URL);
+                const data = await req.json(); // Data JSON dari Sheet
+
+                // Proses Data untuk Grafik
+                // Asumsi: Key pertama adalah 'TANGGAL', sisanya nama toko
+                const dates = data.map(row => row.TANGGAL.substring(0, 10)); // Ambil tanggal saja
+                
+                // Ambil nama toko (keys selain TANGGAL & AKUN)
+                const shopNames = Object.keys(data[0]).filter(k => k !== 'TANGGAL' && k !== 'AKUN');
+                
+                // Update Scorecard
+                document.getElementById('total-akun').innerText = shopNames.length + " Toko";
+
+                // Siapkan Dataset untuk Chart.js
+                // Kita ambil contoh 1 toko pertama saja untuk demo grafik agar tidak ruwet
+                // Nanti bisa dibuat looping untuk semua toko
+                const datasetToko1 = data.map(row => row[shopNames[0]]); // Data toko pertama
+                
+                buatGrafik(dates, datasetToko1, shopNames[0]);
+                buatTabel(data, shopNames);
+
+            } catch (err) {
+                console.error("Gagal ambil data", err);
+                alert("Pastikan URL Apps Script benar & Deploy sebagai 'Anyone'");
+            }
+        }
+
+        function buatGrafik(labels, dataValues, labelName) {
+            const ctx = document.getElementById('myChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line', // Tipe Grafik Garis
+                data: {
+                    labels: labels, // Sumbu X (Tanggal)
+                    datasets: [{
+                        label: `Omset ${labelName}`,
+                        data: dataValues, // Sumbu Y (Nilai)
+                        borderColor: 'rgb(75, 192, 192)',
+                        tension: 0.1,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: 'Tren Penjualan Harian' }
+                    }
+                }
+            });
+        }
+
+        function buatTabel(data, shopNames) {
+            const tableHead = document.querySelector('#tabel-data thead');
+            const tableBody = document.querySelector('#tabel-data tbody');
+            
+            // Header Tabel
+            let headerHTML = '<tr><th>Tanggal</th>';
+            shopNames.slice(0, 3).forEach(name => { // Tampilkan 3 toko pertama saja biar muat
+                headerHTML += `<th>${name}</th>`;
+            });
+            headerHTML += '</tr>';
+            tableHead.innerHTML = headerHTML;
+
+            // Isi Tabel (Ambil 5 data terakhir saja)
+            const recentData = data.slice(-5); 
+            recentData.forEach(row => {
+                let rowHTML = `<tr><td>${row.TANGGAL.substring(0, 10)}</td>`;
+                shopNames.slice(0, 3).forEach(name => {
+                    rowHTML += `<td>${row[name]}</td>`;
+                });
+                rowHTML += '</tr>';
+                tableBody.innerHTML += rowHTML;
+            });
+        }
+
+        initDashboard();
+    </script>
+</body>
+</html>
